@@ -5,7 +5,7 @@
  * do link: https://drive.google.com/file/d/1IOAJPpJWUoRC0kygZKr6ERe0hpIICRTP/view?usp=sharing
  *
  * Compilação: mpicc -o rvet rvet.c
- * Execução:   mpiexec -n 3 ./rvet
+ * Execução:   mpiexec -n 3 --oversubscribe ./rvet
  */
 
 #include <stdio.h>
@@ -24,8 +24,7 @@ typedef struct Clock {
 void PrintClock(const char *acao, Clock *clock) {
     int pid;
     MPI_Comm_rank(MPI_COMM_WORLD, &pid);
-    printf("[Atualizado por P%d] %s -> Clock = (%d,%d,%d)\n",
-           pid, acao, clock->p[0], clock->p[1], clock->p[2]);
+    printf("[Atualizado por P%d] %s -> Clock = (%d,%d,%d)\n", pid, acao, clock->p[0], clock->p[1], clock->p[2]);
 }
 
 /*
@@ -48,11 +47,18 @@ void Event(Clock *clock) {
  *   2. Incrementar clock local (evento de envio).
  *   3. Enviar clock->p via MPI_Send.
  */
+// TODO: incrementar clock local e enviar clock->p via MPI_Send
+
 void Send(int dest, Clock *clock) {
     int pid;
     MPI_Comm_rank(MPI_COMM_WORLD, &pid);
-    // TODO: incrementar clock local e enviar clock->p via MPI_Send
-    
+
+    //Incrementar clock local (evento de envio)
+    clock->p[pid]++;
+
+    // Enviar clock->p via MPI_Send
+    MPI_Send(clock->p, 3, MPI_INT, dest, 0, MPI_COMM_WORLD);
+
     // No final, imprime relógio atualizado:
     PrintClock("Envio de mensagem", clock);
 }
@@ -86,6 +92,7 @@ void Receive(int src, Clock *clock) {
     PrintClock("Recebimento de mensagem", clock);
 }
 
+
 /*
  * Cada processo define sua sequência de eventos e comunicações
  * conforme o diagrama da figura de referência.
@@ -96,19 +103,30 @@ void process0() {
     PrintClock("Estado inicial", &clock);
 
     Event(&clock);
-    // TODO: Send/Receive conforme diagrama
+    Send(1, &clock);
+    Receive(1, &clock);
+    Send(2, &clock);
+    Receive(2, &clock);
+    Send(1, &clock);
+    Event(&clock);
+
 }
 
 void process1() {
     Clock clock = {{0,0,0}};
     PrintClock("Estado inicial", &clock);
-    // TODO
+    Send(0, &clock);
+    Receive(0, &clock);
+    Receive(0, &clock);
 }
 
 void process2() {
     Clock clock = {{0,0,0}};
     PrintClock("Estado inicial", &clock);
-    // TODO
+    Event(&clock);
+    Send(0, &clock);
+    Receive(0, &clock);
+
 }
 
 int main(void) {
@@ -127,4 +145,3 @@ int main(void) {
     MPI_Finalize();
     return 0;
 }
-

@@ -67,9 +67,21 @@ void Send(int dest, Clock *clock) {
  */
 void Receive(int src, Clock *clock) {
     int pid;
+    int recebido[3];
     MPI_Comm_rank(MPI_COMM_WORLD, &pid);
-    // TODO: receber vetor e atualizar clock local
-    
+
+    // Recebe o vetor remoto via MPI_Recv
+    MPI_Recv(recebido, 3, MPI_INT, src, 0, MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+
+    // Incrementa o clock local (evento de recebimento)
+    clock->p[pid]++;
+
+    // Fusão com o vetor recebido (max elemento a elemento)
+    for (int i = 0; i < 3; i++) {
+        if (recebido[i] > clock->p[i])
+            clock->p[i] = recebido[i];
+    }
+
     // No final, imprime relógio atualizado
     PrintClock("Recebimento de mensagem", clock);
 }

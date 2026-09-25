@@ -6,6 +6,9 @@
  *
  * Compilação: mpicc -o rvet rvet.c
  * Execução:   mpiexec -n 3 --oversubscribe ./rvet
+ * Integrantes: 
+ *    Cézar Augusto Nascimento Dias
+ *    Gabriel Rodrigues dos Santos
  */
 
 #include <stdio.h>

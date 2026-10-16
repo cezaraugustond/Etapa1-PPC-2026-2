@@ -8,13 +8,14 @@
 #include <unistd.h>
 #include <time.h>
 
-#define NUM_PRODUTORES 3
-#define NUM_CONSUMIDORES 3
-#define BUFFER_SIZE 10   // Número máximo de relógios na fila
+#define NUM_PRODUTORES 3      // Número de threads produtoras
+#define NUM_CONSUMIDORES 3    // Número de threads consumidoras 
+#define BUFFER_SIZE 10        // Número máximo de relógios na fila
 
 int tx_prod = 1;   // Cada produtor coloca 1 relógio na fila a cada tx_prod segundos
 int tx_cons = 2;   // Cada consumidor retira 1 relógio da fila a cada tx_cons segundos
 
+// Estrutura do relógio vetorial. 
 typedef struct Clock {
    int p[3];
 } Clock;
@@ -23,7 +24,6 @@ Clock clockQueue[BUFFER_SIZE];
 int clockCount = 0;
 
 pthread_mutex_t mutex;
-
 pthread_cond_t condFull;
 pthread_cond_t condEmpty;
 
@@ -50,6 +50,28 @@ Clock getClock(long id){
 
 /* Coloca um relógio no fim da fila */
 void submitClock(Clock relogio, long id){
+   pthread_mutex_lock(&mutex);
+
+   while (clockCount == BUFFER_SIZE){
+      printf("(Produtora %ld) Fila cheia, aguardando...\n", id);
+      pthread_cond_wait(&condFull, &mutex);
+   }
+
+   clockQueue[clockCount] = relogio;
+   clockCount++;
+
+   pthread_mutex_unlock(&mutex);
+   pthread_cond_signal(&condEmpty);
+}
+
+// Função de gerar relógio
+Clock gerarRelogio(int id) {
+   Clock relogio;
+   srand(time(NULL) + id);
+   relogio.p[0] = rand() % 12;
+   relogio.p[1] = rand() % 60;
+   relogio.p[2] = rand() % 60;
+   return relogio;
 }
 
 /* Thread consumidora */
@@ -63,10 +85,18 @@ void *startConsumer(void* args){
    return NULL;
 }
 
-/* Thread produtora */
+// Thread produtora
 void *startProducer(void* args){
+   long id = (long) args;
+   while (1){
+      Clock relogio = gerarRelogio(id);
+      submitClock(relogio, id);
+      printf("(Produtor %ld) Produziu Clock = (%d,%d,%d)\n", id, relogio.p[0], relogio.p[1], relogio.p[2]);
+      sleep(tx_prod);
+   }
    return NULL;
 }
+
 
 int main(int argc, char* argv[]) {
    pthread_mutex_init(&mutex, NULL);

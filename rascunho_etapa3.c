@@ -93,7 +93,7 @@ void *startEmissora(void* args){
    return NULL;
 }
 
-// Thread Emissora
+// Thread Central
 void *startEmissora(void* args){
    long id = (long) args;
    while (1){
@@ -114,8 +114,9 @@ int main(int argc, char* argv[]) {
 
    srand(time(NULL));
 
-   pthread_t produtores[NUM_PRODUTORES];
-   pthread_t consumidores[NUM_CONSUMIDORES];
+   pthread_t emissora[1];
+   pthread_t receptora[1];
+   pthread_t central[1];
    long i;
    for (i = 0; i < NUM_PRODUTORES; i++){
       if (pthread_create(&produtores[i], NULL, &startProducer, (void*) i) != 0) {

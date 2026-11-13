@@ -94,6 +94,16 @@ void Event(Clock *clock) {
 
 /* Incrementa o relógio e coloca uma cópia na fila de envio */
 void Send(int dest, Clock *clock) {
+    clock->p[my_rank]++;
+
+    char acao[50];
+    sprintf(acao, "Envio de mensagem para P%d", dest);
+    PrintClock(acao, clock);
+
+    Mensagem m;
+    m.relogio = *clock;
+    m.processo = dest;
+    submitClock(&envio, m);
 }
 
 /* Pega o próximo relógio da fila de recepção, venha de onde vier */
@@ -113,12 +123,28 @@ void Receive(Clock *clock) {
 }
 
 void process0() {
+    Clock clock = {{0, 0, 0}};
+    Event(&clock);          
+    Send(1, &clock);        
+    Receive(&clock);        
+    Send(2, &clock);        
+    Receive(&clock);        
+    Send(1, &clock);        
+    Event(&clock);       
 }
 
 void process1() {
+    Clock clock = {{0, 0, 0}};
+    Send(0, &clock);        
+    Receive(&clock);        
+    Receive(&clock);        
 }
 
 void process2() {
+    Clock clock = {{0, 0, 0}};
+    Event(&clock);          
+    Send(0, &clock);        
+    Receive(&clock);
 }
 
 /* Thread central: executa o fluxo do processo */
@@ -147,34 +173,46 @@ void *threadReceptora(void* args){
 
 /* Thread emissora: retira relógios da fila de envio e envia via MPI */
 void *threadEmissora(void* args){
-   return NULL;
+    int i;
+    for (i = 0; i < qtdEnvia; i++){
+        Mensagem m = getClock(&envio);
+        MPI_Send(m.relogio.p, 3, MPI_INT, m.processo, 0, MPI_COMM_WORLD);
+    }
+
+    return NULL;
 }
 
 int main(void) {
-   int provided;
-   // MPI_THREAD_MULTIPLE porque a receptora e a emissora usam MPI ao mesmo tempo
-   MPI_Init_thread(NULL, NULL, MPI_THREAD_MULTIPLE, &provided);
-   MPI_Comm_rank(MPI_COMM_WORLD, &my_rank);
+    int provided;
+    // MPI_THREAD_MULTIPLE porque a receptora e a emissora usam MPI ao mesmo tempo
+    MPI_Init_thread(NULL, NULL, MPI_THREAD_MULTIPLE, &provided);
+    MPI_Comm_rank(MPI_COMM_WORLD, &my_rank);
 
-   if (my_rank == 0){ qtdEnvia = 3; qtdRecebe = 2; }
-   else if (my_rank == 1){ qtdEnvia = 1; qtdRecebe = 2; }
-   else { qtdEnvia = 1; qtdRecebe = 1; }
+    if (my_rank == 0) { 
+    qtdEnvia = 3; qtdRecebe = 2; 
+    }
+    else if (my_rank == 1) { 
+        qtdEnvia = 1; qtdRecebe = 2; 
+    }
+    else { 
+        qtdEnvia = 1; qtdRecebe = 1; 
+    }
 
-   initQueue(&recepcao);
-   initQueue(&envio);
+    initQueue(&recepcao);
+    initQueue(&envio);
 
-   pthread_t receptora, central, emissora;
-   pthread_create(&receptora, NULL, &threadReceptora, NULL);
-   pthread_create(&central, NULL, &threadCentral, NULL);
-   pthread_create(&emissora, NULL, &threadEmissora, NULL);
+    pthread_t receptora, central, emissora;
+    pthread_create(&receptora, NULL, &threadReceptora, NULL);
+    pthread_create(&central, NULL, &threadCentral, NULL);
+    pthread_create(&emissora, NULL, &threadEmissora, NULL);
 
-   pthread_join(receptora, NULL);
-   pthread_join(central, NULL);
-   pthread_join(emissora, NULL);
+    pthread_join(receptora, NULL);
+    pthread_join(central, NULL);
+    pthread_join(emissora, NULL);
 
-   destroyQueue(&recepcao);
-   destroyQueue(&envio);
+    destroyQueue(&recepcao);
+    destroyQueue(&envio);
 
-   MPI_Finalize();
-   return 0;
+    MPI_Finalize();
+    return 0;
 }

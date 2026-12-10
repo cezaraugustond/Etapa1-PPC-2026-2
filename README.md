@@ -12,3 +12,6 @@ Produtor/Consumidor de relógios vetoriais com uma fila controlada por variávei
 
 ## Etapa 3
 Integração das etapas 1 e 2: relógios vetoriais com MPI em que cada processo tem uma thread receptora, uma central e uma emissora, ligadas por filas de recepção e de envio, no arquivo `Etapa3/etapa3.c`.
+
+## Etapa 4
+Snapshot de Chandy/Lamport em cima da Etapa 3, com P0 como iniciador e a thread receptora tratando os marcadores, no arquivo `Etapa4/etapa4.c`.

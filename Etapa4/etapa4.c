@@ -179,12 +179,38 @@ void EnviaMarcadores(){
    }
 }
 
-/* Imprime o estado salvo e os relógios guardados em cada canal de entrada */
+/* Monta o resultado num texto só e imprime de uma vez, para não misturar com a central */
 void ImprimeSnapshot(){
+   char texto[1000];
+   int i, j, n = 0;
+   n += sprintf(texto + n, "[Snapshot P%d] Estado salvo = (%d,%d,%d)\n", my_rank, estadoSalvo.p[0], estadoSalvo.p[1], estadoSalvo.p[2]);
+   for (i = 0; i < 3; i++){
+      if (i == my_rank)
+         continue;
+      n += sprintf(texto + n, "[Snapshot P%d] Canal %d->%d = {", my_rank, i, my_rank);
+      for (j = 0; j < qtdCanal[i]; j++)
+         n += sprintf(texto + n, "%s(%d,%d,%d)", j ? ", " : "", canal[i][j].p[0], canal[i][j].p[1], canal[i][j].p[2]);
+      n += sprintf(texto + n, "}\n");
+   }
+   printf("%s", texto);
 }
 
 /* Iniciador: salva o relógio, grava os canais e envia os marcadores */
 void Snapshot(Clock *clock){
+   int i;
+   pthread_mutex_lock(&mutexSnap);
+   estadoSalvo = *clock;
+   IniciaGravacao();
+
+   // Relógios que já estão na fila de recepção ainda não foram processados: estão em trânsito
+   pthread_mutex_lock(&recepcao.mutex);
+   for (i = 0; i < recepcao.clockCount; i++)
+      GuardaNoCanal(recepcao.buffer[i]);
+   pthread_mutex_unlock(&recepcao.mutex);
+
+   EnviaMarcadores();
+   pthread_mutex_unlock(&mutexSnap);
+   PrintClock("Snapshot iniciado", clock);
 }
 
 /* Marcador vindo de origem. No primeiro, o participante entra no snapshot */
@@ -209,12 +235,41 @@ void RecebeMarcador(int origem, int entregues){
 }
 
 void process0() {
+   Event(&relogio);
+   Send(1, &relogio);
+   Snapshot(&relogio);
+   Receive(&relogio);
+   Send(2, &relogio);
+   Receive(&relogio);
+   Send(1, &relogio);
+   Event(&relogio);
+   Event(&relogio);
+   Receive(&relogio);
+   Send(2, &relogio);
+   Receive(&relogio);
+   Send(1, &relogio);
 }
 
 void process1() {
+   Send(0, &relogio);
+   Receive(&relogio);
+   Receive(&relogio);
+   Receive(&relogio);
+   Send(0, &relogio);
+   Event(&relogio);
+   Receive(&relogio);
+   Send(2, &relogio);
 }
 
 void process2() {
+   Event(&relogio);
+   Send(0, &relogio);
+   Receive(&relogio);
+   Send(1, &relogio);
+   Event(&relogio);
+   Send(0, &relogio);
+   Receive(&relogio);
+   Receive(&relogio);
 }
 
 /* Thread central: executa o fluxo do processo */
